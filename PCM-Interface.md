@@ -68,25 +68,61 @@ Async모드로 이벤트를 알려줄때, linux signal인 SIGIO 이용하여 알
 
 # Blocked and non-blocked open
 The ALSA PCM API uses a different behaviour when the device is opened with blocked or non-blocked mode. The mode can be specified with mode argument in snd_pcm_open() function. The blocked mode is the default (without SND_PCM_NONBLOCK mode). In this mode, the behaviour is that if the resources have already used with another application, then it blocks the caller, until resources are free. The non-blocked behaviour (with SND_PCM_NONBLOCK) doesn't block the caller in any way and returns -EBUSY error when the resources are not available. Note that the mode also determines the behaviour of standard I/O calls, returning -EAGAIN when non-blocked mode is used and the ring buffer is full (playback) or empty (capture). The operation mode for I/O calls can be changed later with the snd_pcm_nonblock() function.
+```
+snd_pcm_open 함수로 hardware open시에 block 또는 non block 모드를 설정한다. (default는 block모드이다.)
+* block모드: read / write시 resource가 available할때까지 block된다. (다른 application에 의해 사용된다면, 사용이 끝날때까지)
+* non block 모드: 다른 application의해 사용되고 있으면, -EBUSY 에러, 버퍼가 empty/full이면 -EAGAIN 에러 발생
+snd_pcm_nonblock() 함수로 runtime에 모드를 변경할 수 있다.
+```
 
 # Asynchronous mode
 There is also possibility to receive asynchronous notification after specified time periods. You may see the SND_PCM_ASYNC mode for snd_pcm_open() function and snd_async_add_pcm_handler() function for further details.
+```
+지정한 시간후에 async 알림을 받기위해, SND_PCM_ASYNC모드를 참고. (snd_async_add_pcm_handler 함수)
+```
 
 # Handshake between application and library
 The ALSA PCM API design uses the states to determine the communication phase between application and library. The actual state can be determined using snd_pcm_state() call. There are these states:
+```
+snd_pcm_state 함수를 통해 정확한 buffer 상태를 알 수 있다.
+```
 
 ### SND_PCM_STATE_OPEN
 The PCM device is in the open state. After the snd_pcm_open() open call, the device is in this state. Also, when snd_pcm_hw_params() call fails, then this state is entered to force application calling snd_pcm_hw_params() function to set right communication parameters.
+```
+* snd_pcm_open함수를 디바이스를 열었을 때
+* snd_pcm_hw_params() 함수로 하드웨어 파라미터 세팅이 잘못했을 때
+```
 ### SND_PCM_STATE_SETUP
 The PCM device has accepted communication parameters and it is waiting for snd_pcm_prepare() call to prepare the hardware for selected operation (playback or capture).
+```
+* snd_pcm_hw_params() 함수로 하드웨어 파라미터 세팅이 되었을때
+* 위 함수로 파라미터 세팅후 snd_pcm_prepare() 함수 호출 전까지
+```
 ### SND_PCM_STATE_PREPARED
 The PCM device is prepared for operation. Application can use snd_pcm_start() call, write or read data to start the operation.
+```
+* snd_pcm_prepare() 함수 호출로 디바이스가 준비되었을때
+* snd_pcm_start 함수를 호출하여 read 또는 write 를 시작할 수 있다.
+```
 ### SND_PCM_STATE_RUNNING
 The PCM device has been started and is running. It processes the samples. The stream can be stopped using the snd_pcm_drop() or snd_pcm_drain() calls.
+```
+* sample을 생산하고 있다.
+* snd_pcm_drop 또는 snd_pcm_drain 함수를 통해 중단할 수 있다.
+```
 ### SND_PCM_STATE_XRUN
 The PCM device reached overrun (capture) or underrun (playback). You can use the -EPIPE return code from I/O functions (snd_pcm_writei(), snd_pcm_writen(), snd_pcm_readi(), snd_pcm_readn()) to determine this state without checking the actual state via snd_pcm_state() call. It is recommended to use the helper function snd_pcm_recover() to recover from this state, but you can also use snd_pcm_prepare(), snd_pcm_drop() or snd_pcm_drain() calls.
+```
+* capture시 버퍼가 차는 만큼 read (소비)하지 않아 버퍼가 full 된다. read/write시에 -EPIPE 에러가 발생한다.
+* snd_pcm_prepare/snd_pcm_drop/snd_pcm_drain함수를 통해 해당 상태를 복구할 수 있고,
+  보다 쉬운 방법으로 snd_pcm_recover helper 함수를 통해 해당 상태를 복구 할 수 있다.
+```
 ### SND_PCM_STATE_DRAINING
 The device is in this state when application using the capture mode called snd_pcm_drain() function. Until all data are read from the internal ring buffer using I/O routines (snd_pcm_readi(), snd_pcm_readn()), then the device stays in this state.
+```
+* snd_pcm_drain함수를 호출했을때
+```
 ### SND_PCM_STATE_PAUSED
 The device is in this state when application called the snd_pcm_pause() function until the pause is released. Not all hardware supports this feature. Application should check the capability with the snd_pcm_hw_params_can_pause().
 ### SND_PCM_STATE_SUSPENDED
