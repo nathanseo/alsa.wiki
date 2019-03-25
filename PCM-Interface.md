@@ -21,7 +21,8 @@ The stored digital signal can be converted back to voltage (analog) representati
 **One digital value** is called **sample**. More samples are collected to frames (frame is terminology for ALSA) depending on count of converters used at one specific time. **One frame** might contain **one sample** (when only one converter is used - mono) or **more samples** (for example: stereo has signals from two converters recorded at same time). **Digital audio stream** contains **collection of frames** recorded at boundaries of **continuous time periods**.
 ```
 sample: one digital value
-frame: one or more samples (for 2channels, one frame = 2 samples 각 채널당 하나의 sample을 포함함)
+frame: one or more samples 
+       (예: for 2channels, one frame = 2 samples 각 채널당 하나의 sample을 포함함)
 stream: collection of frames every certain periods  (일정 시간내의 frames)
 ```
 
@@ -32,7 +33,8 @@ ALSA는 녹음 또는 재생할 데이터를 저장하기 위해 ring buffer를 
 ring buffer는 2가지 포인터를 갖는다.
 * 현재 하드웨어에 의해 처리되고 있는 버퍼를 가리키는 포인터
 * 현재 어플리케이션에서 처리하고 있는 버퍼를 가리키는 포인터
-audio stream를 버퍼크기에 따라 전송할 수 있는데, 전송이 완료되었을때 하드웨어에서 어플리케이션 레벨로 알림을 준다.
+audio stream를 버퍼크기에 따라 전송할 수 있는데, 
+전송이 완료되었을때 하드웨어에서 어플리케이션 레벨로 알림을 준다.
 
 위 인터페이스를 통해 하드웨어와 어플리케이션간 정확한 커뮤니케이션을 할 수 있다.
 ```
@@ -40,7 +42,8 @@ audio stream를 버퍼크기에 따라 전송할 수 있는데, 전송이 완료
 # Transfer methods in UNIX environments
 In the UNIX environment, data chunk acknowledges are received via **standard I/O calls** or **event waiting routines** (poll or select function). To accomplish this list, the asynchronous notification of acknowledges should be listed here. The ALSA implementation for these methods is described in the ALSA transfers section.
 ```
-데이타를 받기위한 방법으로 I/O calls과 poll/selection을 이용한 event waiting routine이 있다. asynchronous 방식으로 알림을 받는 방법을 아래에서 기술한다.
+데이타를 받기위한 방법으로 I/O calls과 poll/selection을 이용한 event waiting routine이 있다.
+asynchronous 방식으로 알림을 받는 방법을 아래에서 기술한다.
 ```
 
 ## Standard I/O transfers
@@ -70,8 +73,11 @@ Async모드로 이벤트를 알려줄때, linux signal인 SIGIO 이용하여 알
 The ALSA PCM API uses a different behaviour when the device is opened with blocked or non-blocked mode. The mode can be specified with mode argument in snd_pcm_open() function. The blocked mode is the default (without SND_PCM_NONBLOCK mode). In this mode, the behaviour is that if the resources have already used with another application, then it blocks the caller, until resources are free. The non-blocked behaviour (with SND_PCM_NONBLOCK) doesn't block the caller in any way and returns -EBUSY error when the resources are not available. Note that the mode also determines the behaviour of standard I/O calls, returning -EAGAIN when non-blocked mode is used and the ring buffer is full (playback) or empty (capture). The operation mode for I/O calls can be changed later with the snd_pcm_nonblock() function.
 ```
 snd_pcm_open 함수로 hardware open시에 block 또는 non block 모드를 설정한다. (default는 block모드이다.)
-* block모드: read / write시 resource가 available할때까지 block된다. (다른 application에 의해 사용된다면, 사용이 끝날때까지)
-* non block 모드: 다른 application의해 사용되고 있으면, -EBUSY 에러, 버퍼가 empty/full이면 -EAGAIN 에러 발생
+* block모드: read / write시 resource가 available할때까지 block된다. 
+             (다른 application에 의해 사용된다면, 사용이 끝날때까지)
+* non block 모드: 다른 application의해 사용되고 있으면, -EBUSY 에러, 
+                  버퍼가 empty/full이면 -EAGAIN 에러 발생
+
 snd_pcm_nonblock() 함수로 runtime에 모드를 변경할 수 있다.
 ```
 
@@ -114,7 +120,8 @@ The PCM device has been started and is running. It processes the samples. The st
 ### SND_PCM_STATE_XRUN
 The PCM device reached overrun (capture) or underrun (playback). You can use the -EPIPE return code from I/O functions (snd_pcm_writei(), snd_pcm_writen(), snd_pcm_readi(), snd_pcm_readn()) to determine this state without checking the actual state via snd_pcm_state() call. It is recommended to use the helper function snd_pcm_recover() to recover from this state, but you can also use snd_pcm_prepare(), snd_pcm_drop() or snd_pcm_drain() calls.
 ```
-* capture시 버퍼가 차는 만큼 read (소비)하지 않아 버퍼가 full 된다. read/write시에 -EPIPE 에러가 발생한다.
+* capture시 버퍼가 차는 만큼 read (소비)하지 않아 버퍼가 full 된다. 
+  read/write시에 -EPIPE 에러가 발생한다.
 * snd_pcm_prepare/snd_pcm_drop/snd_pcm_drain함수를 통해 해당 상태를 복구할 수 있고,
   보다 쉬운 방법으로 snd_pcm_recover helper 함수를 통해 해당 상태를 복구 할 수 있다.
 ```
@@ -137,7 +144,8 @@ The device is in the suspend state provoked with the power management system. Th
 * Device 전원에 의해 suspend state로 진입한다.
 * snd_pcm_resume 함수로 resume 시킬수 있다. (모든 하드웨어에서 지원하지 않는다.)
 * snd_pcm_hw_params_can_resume 함수로 지원여부를 알 수 있다.
-* 해당 상태에서 벗어나기 위한 다른 방법으로, snd_pcm_prepare(), snd_pcm_drop(), snd_pcm_drain() 를 활용 할 수 있다.
+* 해당 상태에서 벗어나기 위한 다른 방법으로,
+  snd_pcm_prepare(), snd_pcm_drop(), snd_pcm_drain() 를 활용 할 수 있다.
 ```
 ### SND_PCM_STATE_DISCONNECTED
 The device is physicaly disconnected. It does not accept any I/O calls in this state.
@@ -166,8 +174,10 @@ There are two versions of read / write routines. The first expects the interleav
 * read/write 방식으로 두가지 방법이 있다.
   - interleaved: 각 체널별 sample이 하나의 버퍼에 모두 담겨 있다.
                 예, 2채널경우 채널별 sample이 번갈아 가면 하나의 버퍼에 저장되어 있다. 
-                버퍼저장된 형태: | 샘플-1 (ch1) | 샘플-1 (ch2) | 샘플-2 (ch1) | 샘플-2 (ch2) | ....
-  - non interleaved: 각 채널별로 하나의 버퍼에 sample 저장된다. 2채널경우 2개의 buffer가 생성된다.
+                버퍼저장된 형태: 
+               | 샘플-1 (ch1) | 샘플-1 (ch2) | 샘플-2 (ch1) | 샘플-2 (ch2) | ....
+  - non interleaved: 각 채널별로 하나의 버퍼에 sample 저장된다. 
+                     2채널경우 2개의 buffer가 생성된다.
 * 각 방식에 따라 다른 함수를 사용해야 한다.
   - interleaved: snd_pcm_writei / snd_pcm_readi
   - non interleaved: snd_pcm_writen / snd_pcm_readn
@@ -227,12 +237,31 @@ This error can happen when device is physically removed (for example some hotplu
 
 # Managing parameters
 The ALSA PCM device uses two groups of PCM related parameters. The hardware parameters contains the stream description like format, rate, count of channels, ring buffer size etc. The software parameters contains the software (driver) related parameters. The communication behaviour can be controlled via these parameters, like automatic start, automatic stop, interrupting (chunk acknowledge) etc. The software parameters can be modified at any time (when valid hardware parameters are set). It includes the running state as well.
+```
+alsa 파라미터 정보
+hardware param: stream 관련 정보를 set/get한다. 
+                (e.g: format, rate, channels, ring buffer size)
+software param: driver 관련 정보를 set/get한다. 소프트웨어 param은 언제든 재설정 가능하다.
+```
 
 ## Hardware related parameters
 The ALSA PCM devices use the parameter refining system for hardware parameters - snd_pcm_hw_params_t. It means, that application choose the full-range of configurations at first and then application sets single parameters until all parameters are elementary (definite).
+```
+system을 설정하기 위해 hardware param을 설정한다.
+snd_pcm_hw_params_any 함수등을 사용하여 설정가능한 모든 configuration 정보를 읽어오고,
+이후 각 항목별로 set하는 방식으로 진행한다.
+```
 
 ### Access modes
 ALSA knows about five access modes. The first three can be used for direct communication. The access mode SND_PCM_ACCESS_MMAP_INTERLEAVED determines the direct memory area and interleaved sample organization. Interleaved organization means, that samples from channels are mixed together. The access mode SND_PCM_ACCESS_MMAP_NONINTERLEAVED determines the direct memory area and non-interleaved sample organization. Each channel has a separate buffer in the case. The complex direct memory organization represents the SND_PCM_ACCESS_MMAP_COMPLEX access mode. The sample organization does not fit the interleaved or non-interleaved access modes in the case. The last two access modes describes the read / write access methods. The SND_PCM_ACCESS_RW_INTERLEAVED access represents the read / write interleaved access and the SND_PCM_ACCESS_RW_NONINTERLEAVED represents the non-interleaved access.
+```
+Device 에 접근하는 5가지를 종합하면 아래와 같다.
+* SND_PCM_ACCESS_MMAP_INTERLEAVED
+* SND_PCM_ACCESS_MMAP_NONINTERLEAVED
+* SND_PCM_ACCESS_MMAP_COMPLEX
+* SND_PCM_ACCESS_RW_INTERLEAVED
+* SND_PCM_ACCESS_RW_NONINTERLEAVED
+```
 
 ### Formats
 The full list of formats is available in snd_pcm_format_t enumeration.
@@ -243,9 +272,16 @@ These parameters - snd_pcm_sw_params_t can be modified at any time including the
 
 ### Minimum available count of samples
 This parameter controls the wakeup point. If the count of available samples is equal or greater than this value, then application will be activated.
+```
+어플리케이션이 시작되는 시점을 제어할 수 있다.
+설정된 minimum sample수 보다 같거나 크면 애플리케이션이 활성화 된다.
+```
 
 ### Timestamp mode
 The timestamp mode specifies, if timestamps are activated. Currently, only SND_PCM_TSTAMP_NONE and SND_PCM_TSTAMP_MMAP modes are known. The mmap mode means that timestamp is taken on every period time boundary. Corresponding position in the ring buffer assigned to timestamp can be obtained using snd_pcm_htimestamp() function.
+```
+TBD
+```
 
 ### Transfer align
 The read / write transfers can be aligned to this sample count. The modulo is ignored by device. Usually, this value is set to one (no align).
