@@ -122,44 +122,108 @@ The PCM device reached overrun (capture) or underrun (playback). You can use the
 The device is in this state when application using the capture mode called snd_pcm_drain() function. Until all data are read from the internal ring buffer using I/O routines (snd_pcm_readi(), snd_pcm_readn()), then the device stays in this state.
 ```
 * snd_pcm_drain함수를 호출했을때
+* buffer 내 데이타가 모두 소진된후에도 해당 상태로 남아 있는다.
 ```
 ### SND_PCM_STATE_PAUSED
 The device is in this state when application called the snd_pcm_pause() function until the pause is released. Not all hardware supports this feature. Application should check the capability with the snd_pcm_hw_params_can_pause().
+```
+* snd_pcm_pause 함수가 호출되었을때,
+* 하드웨어에 따라 지원되지 않을 수 있다.
+* snd_pcm_hw_params_can_pause 로 지원여부를 알 수 있다.
+```
 ### SND_PCM_STATE_SUSPENDED
 The device is in the suspend state provoked with the power management system. The stream can be resumed using snd_pcm_resume() call, but not all hardware supports this feature. Application should check the capability with the snd_pcm_hw_params_can_resume(). In other case, the calls snd_pcm_prepare(), snd_pcm_drop(), snd_pcm_drain() can be used to leave this state.
+```
+* Device 전원에 의해 suspend state로 진입한다.
+* snd_pcm_resume 함수로 resume 시킬수 있다. (모든 하드웨어에서 지원하지 않는다.)
+* snd_pcm_hw_params_can_resume 함수로 지원여부를 알 수 있다.
+* 해당 상태에서 벗어나기 위한 다른 방법으로, snd_pcm_prepare(), snd_pcm_drop(), snd_pcm_drain() 를 활용 할 수 있다.
+```
 ### SND_PCM_STATE_DISCONNECTED
 The device is physicaly disconnected. It does not accept any I/O calls in this state.
-
+```
+* 물리적으로 디바이스가 제거되었을 때,
+```
 
 # PCM formats
 The full list of formats present the snd_pcm_format_t type. The 24-bit linear samples use 32-bit physical space, but the sample is stored in the lower three bytes. Some hardware does not support processing of full range, thus you may get the significant bits for linear samples via snd_pcm_hw_params_get_sbits() function. The example: ICE1712 chips support 32-bit sample processing, but low byte is ignored (playback) or zero (capture). The function snd_pcm_hw_params_get_sbits() returns 24 in this case.
+```
+* 실제 setting한 format과 sample size가 하드웨어따라 다르게 설정될 수 있다.
+* 최종 설정된 sample size를 확인하기 위해서는 snd_pcm_hw_params_get_sbits 함수를 사용한다.
+```
 
 # ALSA transfers
 There are two methods to transfer samples in application. The first method is the standard read / write one. The second method, uses the direct audio buffer to communicate with the device while ALSA library manages this space itself. You can find examples of all communication schemes for playback in Sine-wave generator example. To complete the list, we should note that snd_pcm_wait() function contains embedded poll waiting implementation.
+```
+ALSA 에서 어플리케이션으로 데이타를 전달하는 방법으로 두가지 방법이 있다.
+* read / write
+* direct audio buffer (MMAP)
+```
 
 ## Read / Write transfer
 There are two versions of read / write routines. The first expects the interleaved samples at input (SND_PCM_ACCESS_RW_INTERLEAVED access method), and the second one expects non-interleaved (samples in separated buffers - SND_PCM_ACCESS_RW_NONINTERLEAVED access method) at input. There are these functions for interleaved transfers: snd_pcm_writei() snd_pcm_readi(). For non-interleaved transfers, there are these functions: snd_pcm_writen() and snd_pcm_readn().
+```
+* read/write 방식으로 두가지 방법이 있다.
+  - interleaved: 각 체널별 sample이 하나의 버퍼에 모두 담겨 있다.
+                예, 2채널경우 채널별 sample이 번갈아 가면 하나의 버퍼에 저장되어 있다. 
+                버퍼저장된 형태: | 샘플-1 (ch1) | 샘플-1 (ch2) | 샘플-2 (ch1) | 샘플-2 (ch2) | ....
+  - non interleaved: 각 채널별로 하나의 버퍼에 sample 저장된다. 2채널경우 2개의 buffer가 생성된다.
+* 각 방식에 따라 다른 함수를 사용해야 한다.
+  - interleaved: snd_pcm_writei / snd_pcm_readi
+  - non interleaved: snd_pcm_writen / snd_pcm_readn
+```
 
 ## Direct Read / Write transfer (via mmap'ed areas)
-Three kinds of organization of ring buffer memory areas exist in ALSA API. Access SND_PCM_ACCESS_MMAP_INTERLEAVED has interleaved samples. Access SND_PCM_ACCESS_MMAP_NONINTERLEAVED expects continous sample areas for one channel. Access SND_PCM_ACCESS_MMAP_COMPLEX does not fit to interleaved and non-interleaved ring buffer organization.
+**Three kinds** of organization of ring buffer memory areas exist in ALSA API. Access **SND_PCM_ACCESS_MMAP_INTERLEAVED** has interleaved samples. Access **SND_PCM_ACCESS_MMAP_NONINTERLEAVED** expects continous sample areas for one channel. Access **SND_PCM_ACCESS_MMAP_COMPLEX** does not fit to interleaved and non-interleaved ring buffer organization.
 
-There are two functions for this kind of transfer. Application can get an access to memory areas via snd_pcm_mmap_begin() function. This function returns the areas (single area is equal to a channel) containing the direct pointers to memory and sample position description in snd_pcm_channel_area_t structure. After application transfers the data in the memory areas, then it must be acknowledged the end of transfer via snd_pcm_mmap_commit() function to allow the ALSA library update the pointers to ring buffer. This kind of communication is also called "zero-copy", because the device does not require to copy the samples from application to another place in system memory.
+There are **two functions** for this kind of transfer. Application can get an access to memory areas via **snd_pcm_mmap_begin()** function. This function returns the areas (single area is equal to a channel) containing the direct pointers to memory and sample position description in **snd_pcm_channel_area_t** structure. After application transfers the data in the memory areas, then it must be acknowledged the end of transfer via **snd_pcm_mmap_commit()** function to allow the ALSA library update the pointers to ring buffer. This kind of communication is also called "zero-copy", because the device does not require to copy the samples from application to another place in system memory.
 
 If you like to use the compatibility functions in mmap mode, there are read / write routines equaling to standard read / write transfers. Using these functions discards the benefits of direct access to memory region. See the snd_pcm_mmap_readi(), snd_pcm_mmap_writei(), snd_pcm_mmap_readn() and snd_pcm_mmap_writen() functions. These functions use snd_pcm_areas_copy() internally.
+```
+* MMAP방식으로 접근하는 것에는 3가지 옵션이 있다.
+  - SND_PCM_ACCESS_MMAP_INTERLEAVED
+  - SND_PCM_ACCESS_MMAP_NONINTERLEAVED
+  - SND_PCM_ACCESS_MMAP_COMPLEX
+* MMAP 방식에서 read write를 위해 2가지 함수를 사용한다. (Zero-copy 방식)
+  - snd_pcm_mmap_begin: snd_pcm_channel_area_t 구조체를 리턴한다. (현재 포인터 위치정보가 담겨있다.)
+  - snd_pcm_mmap_commit: 메모리에 직접접근하여 작업을 마친후에 이를 시스템에 알려준다.
+* MMAP 모드에서 일반적인 read/write 방식을 지원하는 함수가 잇다. (zero-copy 이점이 사라진다.)
+  - snd_pcm_mmap_readi / snd_pcm_mmap_writei  또는 snd_pcm_mmap_readn / snd_pcm_mmap_writen
+```
 
 # Error codes
 ### -EPIPE
 This error means xrun (underrun for playback or overrun for capture). The underrun can happen when an application does not feed new samples in time to alsa-lib (due CPU usage). The overrun can happen when an application does not take new captured samples in time from alsa-lib.
-
+```
+* 재생시: underrun 발생 (다음 재생할 sample이 없음)
+* 녹음시: overrun 발생 (read를 하지 않아, 버퍼가 full)
+```
 ### -ESTRPIPE
 This error means that system has suspended drivers. The application should wait in loop when snd_pcm_resume() != -EAGAIN and then call snd_pcm_prepare() when snd_pcm_resume() return an error code. If snd_pcm_resume() does not fail (a zero value is returned), driver supports resume and the snd_pcm_prepare() call can be ommited.
-
+```
+* 드라이버가 suspend 되었다는 뜻.
+* 해당 상황을 벗어나기 위해, loop를 통해 아래 내용을 반복한
+    while ((err = snd_pcm_resume()) != -EAGAIN) {
+       sleep()
+    }
+    if (err < 0) {
+      if (snd_pcm_prepare() < 0) {
+         // cannot recover
+      }
+    } else {
+      // driver supports resume. do nothing (good to go)
+    }
+```
 ### -EBADFD
 This error means that the device is in a bad state. It means that the handskahe between application and alsa-lib is corrupted.
-
+```
+* 어플리케이션과 alsa-lib간 handshake에서 문제가 발생하여 사용할 수 없는 상태
+```
 ### -ENOTTY, -ENODEV
 This error can happen when device is physically removed (for example some hotplug devices like USB or PCMCIA, CardBus or ExpressCard can be removed on the fly).
-
+```
+* Device가 제거되었음.  (녹음도중 usb mic등이 제거됨)
+```
 
 # Managing parameters
 The ALSA PCM device uses two groups of PCM related parameters. The hardware parameters contains the stream description like format, rate, count of channels, ring buffer size etc. The software parameters contains the software (driver) related parameters. The communication behaviour can be controlled via these parameters, like automatic start, automatic stop, interrupting (chunk acknowledge) etc. The software parameters can be modified at any time (when valid hardware parameters are set). It includes the running state as well.
